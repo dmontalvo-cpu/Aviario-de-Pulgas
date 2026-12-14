@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aviario de Pulgas — Simulador de Evolución y Vuelo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabecera principal -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">🪲</div>
+        <div>
+          <h1>Aviario de Pulgas</h1>
+          <p class="subtitle">Aliméntalas, hazlas evolucionar y observa cómo alzan el vuelo en el Nivel 5</p>
+        </div>
+      </div>
+
+      <div class="header-stats">
+        <div class="stat-pill" title="Pulgas activas en el aviario">
+          <span class="stat-label">Pulgas</span>
+          <strong id="statFleaCount">0</strong>
+        </div>
+        <div class="stat-pill stat-pill--sky" title="Pulgas que ya alcanzaron el Nivel 5 y vuelan">
+          <span class="stat-label">Voladoras (Nv. 5+)</span>
+          <strong id="statFlyingCount">0</strong>
+        </div>
+        <div class="stat-pill stat-pill--amber" title="Alimento disponible">
+          <span class="stat-label">Migajas / Nécar</span>
+          <strong id="statFoodPool">25</strong>
+        </div>
+        <button id="btnSoundToggle" class="icon-btn" type="button" aria-pressed="true" title="Activar o silenciar sonidos">
+          🔊 Sonido
+        </button>
+      </div>
+    </header>
+
+    <!-- Barra de acciones rápidas -->
+    <section class="toolbar" aria-label="Controles del aviario">
+      <div class="toolbar-group">
+        <button id="btnAddFlea" class="btn btn--primary" type="button">
+          + Nueva Pulga
+        </button>
+        <button id="btnDropFood" class="btn btn--food" type="button">
+          🌾 Lanzar Comida (clic en el aviario)
+        </button>
+        <button id="btnFeedAll" class="btn btn--secondary" type="button">
+          🍽️ Alimentar a Todas
+        </button>
+      </div>
+
+      <div class="toolbar-group">
+        <button id="btnRefillFood" class="btn btn--ghost" type="button">
+          🧺 Reponer Despensa (+20)
+        </button>
+        <button id="btnResetAviary" class="btn btn--danger-ghost" type="button">
+          ↺ Reiniciar Aviario
+        </button>
+      </div>
+    </section>
+
+    <!-- Área principal: Aviario + Panel Lateral -->
+    <main class="main-grid">
+      <!-- Escenario del Aviario -->
+      <section class="aviary-panel" aria-label="Escenario del Aviario">
+        <div class="aviary-header">
+          <div class="mode-indicator">
+            <span id="interactionHint">
+              💡 Haz clic sobre una pulga para alimentarla, o haz clic en el suelo/aire para soltar comida.
+            </span>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot--1"></i> Nv. 1: Larva</span>
+            <span class="legend-item"><i class="dot dot--2"></i> Nv. 2: Saltarina</span>
+            <span class="legend-item"><i class="dot dot--3"></i> Nv. 3: Acróbata</span>
+            <span class="legend-item"><i class="dot dot--4"></i> Nv. 4: Pre-Alada</span>
+            <span class="legend-item"><i class="dot dot--5"></i> Nv. 5+: ¡Voladora!</span>
+          </div>
+        </div>
+
+        <div id="aviaryStage" class="aviary-stage" role="application" aria-label="Espacio interactivo del aviario">
+          <!-- Capas decorativas del aviario -->
+          <div class="sky-zone" aria-hidden="true">
+            <span class="cloud cloud--1">☁️</span>
+            <span class="cloud cloud--2">☁️</span>
+            <span class="perch perch--left">🌿</span>
+            <span class="perch perch--right">🌸</span>
+          </div>
+          <div class="ground-zone" aria-hidden="true">
+            <div class="grass-strip"></div>
+          </div>
+
+          <!-- Contenedor de entidades dinámicas -->
+          <div id="entitiesLayer" class="entities-layer"></div>
+
+          <!-- Toast / aviso flotante de evolución -->
+          <div id="evolutionBanner" class="evolution-banner" aria-live="polite" hidden></div>
+        </div>
+      </section>
+
+      <!-- Panel de inspección de la pulga seleccionada -->
+      <aside class="inspector-panel" aria-label="Detalles de la pulga seleccionada">
+        <h2>Ficha de la Pulga</h2>
+        <div id="inspectorEmpty" class="inspector-empty">
+          <p>Selecciona cualquier pulga en el aviario para ver su nivel, progreso de evolución y estado de vuelo.</p>
+        </div>
+
+        <div id="inspectorCard" class="inspector-card" hidden>
+          <div class="inspector-top">
+            <div>
+              <span id="inspStageBadge" class="stage-badge">Nivel 1 · Larva</span>
+              <h3 id="inspName">Pulga #1</h3>
+            </div>
+            <button id="btnInspFeed" class="btn btn--food btn--sm" type="button">
+              🍓 Alimentar
+            </button>
+          </div>
+
+          <div class="progress-block">
+            <div class="progress-label-row">
+              <span>Progreso al siguiente nivel</span>
+              <strong id="inspProgressText">0 / 3</strong>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="inspProgressBarTrack">
+              <div id="inspProgressBarFill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <dl class="meta-grid">
+            <div class="meta-item">
+              <dt>Nivel actual</dt>
+              <dd id="inspLevel">1</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Capacidad de vuelo</dt>
+              <dd id="inspFlightStatus">Saltando en tierra</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Comidas recibidas</dt>
+              <dd id="inspMeals">0</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Evoluciones</dt>
+              <dd id="inspEvolutions">0</dd>
+            </div>
+          </dl>
+
+          <div id="inspFlightNote" class="flight-note">
+            Al llegar al <strong>Nivel 5</strong>, le brotarán alas luminosas y volará libremente por todo el aviario.
+          </div>
+
+          <div class="inspector-actions">
+            <button id="btnRenameFlea" class="btn btn--ghost btn--sm" type="button">✏️ Renombrar</button>
+            <button id="btnReleaseFlea" class="btn btn--danger-ghost btn--sm" type="button">🕊️ Liberar</button>
+          </div>
+        </div>
+
+        <div class="guide-box">
+          <h3>¿Cómo funciona?</h3>
+          <ul>
+            <li><strong>Alimentar:</strong> Haz clic en una pulga, usa <em>Alimentar a Todas</em> o suelta comida en el aviario para que acuda a comerla.</li>
+            <li><strong>Evolucionar:</strong> Cada pocas comidas sube de nivel (1 → 2 → 3 → 4 → 5+).</li>
+            <li><strong>Volar en Nivel 5:</strong> Al alcanzar el <strong>Nivel 5</strong>, despliega alas y comienza a surcar el aire con estelas suaves.</li>
+            <li><strong>Guardado local:</strong> Tu aviario se guarda automáticamente en el navegador (<code>localStorage</code>).</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Aviario de Pulgas · App estática lista para GitHub Pages (sin backend ni claves de API)</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
